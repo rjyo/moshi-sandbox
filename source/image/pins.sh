@@ -7,4 +7,5 @@ ALPINE_EROFS_SHA256=9d6c94d4bede21d514c1648d82a148b9033445de5e9cf2016ac1ba272b8c
 # page.json of that release: the uniprocessor kernel bundle (the sandbox boots one CPU)
 KERNEL_UP_SHA256=cd0ae1e06319c3fb14752743a7414572886c693584fba01f55fb996b41eb8b16
 BUILDER_ALPINE=latest
-DEFAULT_PACKAGES="tmux htop"
+# vulkan-loader/-tools: a guest Vulkan program finds unkernel's driver (on WebGPU); vulkaninfo shows it
+DEFAULT_PACKAGES="tmux htop vulkan-loader vulkan-tools"
