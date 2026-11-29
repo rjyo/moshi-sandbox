@@ -5,9 +5,9 @@ if [ -t 1 ] && [ -z "$MOSHI_SANDBOX_BANNER" ]; then
 	# banner fits above the keyboard.
 	size=$(stty size 2>/dev/null)
 	rows=${size%% *} cols=${size##* }
-	if [ "${cols:-0}" -ge 40 ] && [ "${rows:-0}" -ge 18 ] && [ -r /usr/share/moshi/cat.txt ]; then
+	if [ "${cols:-0}" -ge 40 ] && [ "${rows:-0}" -ge 18 ] && [ -r /usr/share/moshi/cat-center.txt ]; then
 		printf '\033[32m'
-		sed 's/^/      /' /usr/share/moshi/cat.txt
+		sed 's/^/      /' /usr/share/moshi/cat-center.txt
 		printf '\033[0m'
 	fi
 	printf '\n  \033[1mA real Linux kernel, on your phone.\033[0m\n'
@@ -15,6 +15,6 @@ if [ -t 1 ] && [ -z "$MOSHI_SANDBOX_BANNER" ]; then
 	printf '    \033[36mhtop\033[0m           live processes (q quits)\n'
 	printf '    \033[36mtmux\033[0m           then Ctrl-b %%: split panes\n'
 	printf '    \033[36mapk add git\033[0m    install packages\n'
-	printf '    \033[36mmoshi-tour\033[0m     colors, Unicode and more\n\n'
+	printf '    \033[36mmoshi-tour\033[0m     speed, colors, images\n\n'
 	unset size rows cols
 fi

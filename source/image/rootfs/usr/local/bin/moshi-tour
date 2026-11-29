@@ -1,25 +1,171 @@
 #!/bin/sh
-# A short look at what the terminal renders: truecolor, 256 colors,
-# styles, Unicode and wide characters, all drawn by Moshi's Ghostty.
-esc=$(printf '\033')
-printf '\n%s[1mTruecolor%s[0m\n' "$esc" "$esc"
-i=0
-while [ $i -lt 48 ]; do
-	r=$((255 - i * 5)); g=$((i * 5)); b=$((128 + i * 2))
-	printf '%s[48;2;%d;%d;%dm %s[0m' "$esc" $r $g $b "$esc"
-	i=$((i + 1))
+# moshi-tour: a short show of this sandbox (issue #810). The cat wakes up,
+# the phone's Linux is timed at hashing, maths and disk writes, Moshi's
+# terminal draws a live plasma as fast as it can, and the Moshi icon comes in
+# as a real image. Enter moves on; Ctrl-C leaves at any point.
+share=/usr/share/moshi
+e=$(printf '\033')
+st=$(printf '\033\\')
+
+cleanup() {
+	printf '%s[0m%s[?25h\n' "$e" "$e"
+	rm -f "$HOME/.moshi-tour-disk" 2>/dev/null
+}
+trap 'cleanup; exit 130' INT TERM
+trap cleanup EXIT
+
+size=$(stty size 2>/dev/null)
+rows=${size%% *} cols=${size##* }
+[ "${rows:-0}" -gt 0 ] || rows=18
+[ "${cols:-0}" -gt 0 ] || cols=44
+
+bold() { printf '%s[1m%s%s[0m' "$e" "$1" "$e"; }
+dim() { printf '%s[2m%s%s[0m' "$e" "$1" "$e"; }
+green() { printf '%s[32m%s%s[0m' "$e" "$1" "$e"; }
+cyan() { printf '%s[36m%s%s[0m' "$e" "$1" "$e"; }
+# Seconds since boot, to the hundredth.
+now() { cut -d' ' -f1 /proc/uptime; }
+# Wall time of $1..$2 and a rate over $3 units.
+rate() { awk -v a="$1" -v b="$2" -v n="$3" 'BEGIN { t = b - a; if (t < 0.01) t = 0.01; printf "%.0f", n / t }'; }
+secs() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.2f", b - a }'; }
+
+next_page() {
+	printf '\n  %s ' "$(dim 'Enter: next   Ctrl-C: quit')"
+	read -r _ || exit 0
+	printf '%s[2J%s[H' "$e" "$e"
+}
+
+# Draws a cat frame at the top left, indented to the middle.
+pad=$(awk -v c="$cols" 'BEGIN { n = int((c - 32) / 2); while (n-- > 0) printf " " }')
+cat_frame() {
+	printf '%s[H%s[32m' "$e" "$e"
+	sed "s/^/$pad/; s/\$/$e[K/" "$share/cat-$1.txt"
+	printf '%s[0m' "$e"
+}
+
+# ── 1. Hello ────────────────────────────────────────────────────────────────
+printf '%s[?25l%s[2J' "$e" "$e"
+cat_frame center; sleep 0.5
+cat_frame left; sleep 0.45
+cat_frame center; sleep 0.25
+cat_frame right; sleep 0.45
+cat_frame center; sleep 0.3
+for _ in 1 2; do
+	cat_frame half; sleep 0.04
+	cat_frame closed; sleep 0.07
+	cat_frame half; sleep 0.04
+	cat_frame center; sleep 0.12
 done
-printf '\n\n%s[1m256 colors%s[0m\n' "$esc" "$esc"
-i=16
-while [ $i -lt 232 ]; do
-	printf '%s[48;5;%dm  %s[0m' "$esc" $i "$esc"
-	[ $(((i - 15) % 36)) -eq 0 ] && printf '\n'
-	i=$((i + 1))
+printf '%s[?25h\n' "$e"
+for line in \
+	"$(bold "Hi, I'm Moshi.")" \
+	"A real Linux kernel is running inside" \
+	"your phone right now. Let's push it."; do
+	printf '  %s\n' "$line"; sleep 0.25
 done
-printf '\n%s[1mStyles%s[0m  %s[1mbold%s[0m %s[3mitalic%s[0m %s[4munderline%s[0m %s[9mstrike%s[0m %s[7minverse%s[0m\n' \
-	"$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc"
-printf '\n%s[1mUnicode%s[0m  こんにちは · 你好 · 안녕하세요 · ✓ ✗ → ⇒ · ▁▂▃▄▅▆▇█\n' "$esc" "$esc"
-printf '\n%s[1mThe system%s[0m\n' "$esc" "$esc"
-uname -srm
-printf 'Alpine %s, %s processes, %s MiB memory\n' "$(cat /etc/alpine-release)" "$(ls -d /proc/[0-9]* | wc -l)" "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)"
-printf '\nThis is a sandbox. On your own machine, Moshi\nkeeps you connected through network changes,\nresumes tmux sessions and runs your agents.\n\n'
+next_page
+
+# ── 2. Speed ────────────────────────────────────────────────────────────────
+printf '\n  %s\n\n' "$(bold 'How fast is a phone-sized Linux?')"
+
+printf '  %-7s %s' "Hash" "$(dim 'SHA-256 over 64 MB…')"
+t0=$(now); head -c 67108864 /dev/zero | sha256sum >/dev/null; t1=$(now)
+printf '\r%s[K  %-7s %s MB/s\n' "$e" "Hash" "$(green "$(rate "$t0" "$t1" 64)")"
+
+printf '  %-7s %s' "Maths" "$(dim 'primes under 100,000…')"
+t0=$(now)
+found=$(awk 'BEGIN { n = 100000; for (i = 2; i <= n; i++) if (!c[i]) { p++; for (j = i * i; j <= n; j += i) c[j] = 1 } print p }')
+t1=$(now)
+printf '\r%s[K  %-7s %s primes in %s s\n' "$e" "Maths" "$(green "$found")" "$(secs "$t0" "$t1")"
+
+# Home is on the saved disk (the root's upper layer lives in /data).
+if [ -w "$HOME" ]; then
+	printf '  %-7s %s' "Disk" "$(dim 'writing 64 MB…')"
+	t0=$(now); dd if=/dev/zero of="$HOME/.moshi-tour-disk" bs=1M count=64 2>/dev/null; sync; t1=$(now)
+	rm -f "$HOME/.moshi-tour-disk"
+	printf '\r%s[K  %-7s %s MB/s to the saved disk\n' "$e" "Disk" "$(green "$(rate "$t0" "$t1" 64)")"
+fi
+
+printf '\n  %s\n' "$(dim 'Next: the terminal draws as fast as it can.')"
+next_page
+
+# ── 3. Plasma: every cell a new truecolor, every frame ──────────────────────
+w=$cols h=$(( (rows - 3) * 2 ))
+[ $h -lt 8 ] && h=8
+printf '%s[?25l' "$e"
+stats=$(awk -v W="$w" -v H="$h" -v E="$e" '
+	function up(  line, f) { getline line < "/proc/uptime"; close("/proc/uptime"); split(line, f, " "); return f[1] }
+	BEGIN {
+		pi2 = 6.2832
+		for (i = 0; i < 256; i++) {
+			s[i] = int(128 + 127 * sin(i * pi2 / 256))
+			# Moshi greens: near-black through deep green and bright green to mint.
+			t = i / 256
+			r = int(10 + 90 * (0.5 + 0.5 * sin(pi2 * (t + 0.55))))
+			g = int(40 + 215 * (0.5 + 0.5 * sin(pi2 * t)))
+			b = int(30 + 140 * (0.5 + 0.5 * sin(pi2 * (t + 0.3))))
+			FG[i] = E "[38;2;" r ";" g ";" b "m"; BG[i] = E "[48;2;" r ";" g ";" b "m"
+		}
+		start = up(); bytes = 0
+		for (t = 0; ; t++) {
+			for (x = 0; x < W; x++) X[x] = s[(x * 9 + t * 5) % 256]
+			for (y = 0; y < H; y++) Y[y] = s[(y * 7 + t * 3) % 256]
+			out = E "[H"
+			for (y = 0; y < H; y += 2) {
+				row = ""
+				for (x = 0; x < W; x++)
+					row = row FG[s[(X[x] + Y[y] + (x + y) * 4) % 256]] BG[s[(X[x] + Y[y + 1] + (x + y + 1) * 4) % 256]] "▀"
+				out = out row E "[0m\n"
+			}
+			printf "%s", out; fflush()
+			bytes += length(out)
+			el = up() - start
+			if (el >= 4) break
+		}
+		printf "%d %.2f %d", t + 1, el, bytes > "/dev/stderr"
+	}' 2>&1 >/dev/tty)
+printf '%s[0m%s[?25h' "$e" "$e"
+set -- $stats
+frames=$1 took=$2 bytes=$3
+printf '%s[0J\n  %s fps · %s KB/s of color\n' "$e" \
+	"$(green "$(awk -v f="$frames" -v t="$took" 'BEGIN { printf "%.1f", f / t }')")" \
+	"$(green "$(awk -v b="$bytes" -v t="$took" 'BEGIN { printf "%.0f", b / t / 1024 }')")"
+next_page
+
+# ── 4. Looks ────────────────────────────────────────────────────────────────
+printf '\n'
+# The Moshi icon as a real image (kitty graphics), 12 columns wide.
+if [ -r "$share/icon.png" ]; then
+	data=$(base64 -w0 "$share/icon.png" 2>/dev/null || base64 "$share/icon.png" | tr -d '\n')
+	printf '  '
+	first=1
+	while [ -n "$data" ]; do
+		chunk=$(printf '%s' "$data" | cut -c1-4096)
+		data=$(printf '%s' "$data" | cut -c4097-)
+		more=0; [ -n "$data" ] && more=1
+		if [ $first = 1 ]; then
+			printf '%s_Ga=T,f=100,c=12,q=2,m=%d;%s%s' "$e" $more "$chunk" "$st"
+			first=0
+		else
+			printf '%s_Gm=%d;%s%s' "$e" $more "$chunk" "$st"
+		fi
+	done
+	printf '\n\n'
+fi
+printf '  %s %s %s %s %s %s\n' "$(bold 'Styles  ')" \
+	"$(bold bold)" "$(printf '%s[3mitalic%s[0m' "$e" "$e")" \
+	"$(printf '%s[4:3mcurly%s[0m' "$e" "$e")" "$(printf '%s[9mstrike%s[0m' "$e" "$e")" \
+	"$(printf '%s[7m inverse %s[0m' "$e" "$e")"
+printf '  %s こんにちは 你好 안녕 ✓ → ▁▃▅▇█\n' "$(bold 'Unicode ')"
+printf '  %s ' "$(bold 'Links   ')"
+printf '%s]8;;https://getmoshi.app%s%s[36;4mgetmoshi.app%s[0m%s]8;;%s  %s\n' "$e" "$st" "$e" "$e" "$e" "$st" "$(dim '(tap it)')"
+next_page
+
+# ── 5. The point ────────────────────────────────────────────────────────────
+printf '\n  %s\n' "$(bold 'This is the sandbox.')"
+printf '  %s\n' "$(dim "$(uname -sr), Alpine $(cat /etc/alpine-release),")"
+printf '  %s\n\n' "$(dim "$(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo) MiB, all inside this app.")"
+printf '  On your own machine, Moshi keeps your\n'
+printf '  shell alive through network changes and\n'
+printf '  brings your coding agents to your phone.\n\n'
+printf '  %s\n\n' "$(cyan 'Tap "Connect your own machine" above.')"

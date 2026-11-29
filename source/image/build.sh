@@ -50,7 +50,7 @@ docker run --rm --platform linux/arm64 -v "$vol:/w" -v "$here/rootfs:/overlay:ro
 	# Our tour, banner and cat, at their installed paths.
 	cp -a /overlay/. $r/
 	chown -R 0:0 $r/etc/profile.d/moshi-sandbox.sh $r/usr/local/bin/moshi-tour $r/usr/share/moshi
-	chmod 0644 $r/etc/profile.d/moshi-sandbox.sh $r/usr/share/moshi/cat.txt
+	chmod 0644 $r/etc/profile.d/moshi-sandbox.sh $r/usr/share/moshi/*
 	chmod 0755 $r/usr/share/moshi
 	chmod 0755 $r/usr/local/bin/moshi-tour
 	echo "moshi-sandbox-$(date -u +%Y%m%d)" > $r/usr/lib/kw-image
