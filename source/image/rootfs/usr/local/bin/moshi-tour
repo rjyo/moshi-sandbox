@@ -1,0 +1,25 @@
+#!/bin/sh
+# A short look at what the terminal renders: truecolor, 256 colors,
+# styles, Unicode and wide characters, all drawn by Moshi's Ghostty.
+esc=$(printf '\033')
+printf '\n%s[1mTruecolor%s[0m\n' "$esc" "$esc"
+i=0
+while [ $i -lt 48 ]; do
+	r=$((255 - i * 5)); g=$((i * 5)); b=$((128 + i * 2))
+	printf '%s[48;2;%d;%d;%dm %s[0m' "$esc" $r $g $b "$esc"
+	i=$((i + 1))
+done
+printf '\n\n%s[1m256 colors%s[0m\n' "$esc" "$esc"
+i=16
+while [ $i -lt 232 ]; do
+	printf '%s[48;5;%dm  %s[0m' "$esc" $i "$esc"
+	[ $(((i - 15) % 36)) -eq 0 ] && printf '\n'
+	i=$((i + 1))
+done
+printf '\n%s[1mStyles%s[0m  %s[1mbold%s[0m %s[3mitalic%s[0m %s[4munderline%s[0m %s[9mstrike%s[0m %s[7minverse%s[0m\n' \
+	"$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc" "$esc"
+printf '\n%s[1mUnicode%s[0m  こんにちは · 你好 · 안녕하세요 · ✓ ✗ → ⇒ · ▁▂▃▄▅▆▇█\n' "$esc" "$esc"
+printf '\n%s[1mThe system%s[0m\n' "$esc" "$esc"
+uname -srm
+printf 'Alpine %s, %s processes, %s MiB memory\n' "$(cat /etc/alpine-release)" "$(ls -d /proc/[0-9]* | wc -l)" "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)"
+printf '\nThis is a sandbox. On your own machine, Moshi\nkeeps you connected through network changes,\nresumes tmux sessions and runs your agents.\n\n'
