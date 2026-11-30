@@ -121,13 +121,14 @@ static size_t b64(char *out, const unsigned char *in, size_t n) {
 	return o - out;
 }
 
-// One frame as a kitty image drawn at the cursor without moving it. Double
-// buffered: frames alternate between ids 1 and 2, and the other id is deleted
-// only once the new one is placed, all inside one synchronized update (mode
-// 2026), so the terminal never paints a moment with no picture (replacing a
-// single id flickered on the phone).
+// One frame as a kitty image drawn at the cursor without moving it. Frames
+// cycle through ids 1-3, each on top of the last (z = frame number), and a
+// frame's image is deleted only two frames later. Ghostty draws nothing for a
+// new image until its pixels are in, so deleting the previous frame at once
+// (or replacing a single id) left blank moments: the cube flickered on the
+// phone. The synchronized update (mode 2026) keeps a frame's commands together.
 static void show(const unsigned char *rgb, int w, int h, int cols, int rows, unsigned char *z, char *enc, int frame) {
-	int id = 1 + (frame & 1), old = 3 - id;
+	int id = 1 + frame % 3, old = 1 + (frame + 1) % 3; // old: two frames ago
 	uLongf zn = compressBound((uLong)w * h * 3);
 	compress2(z, &zn, rgb, (uLong)w * h * 3, 1);
 	size_t n = b64(enc, z, zn);
@@ -136,13 +137,14 @@ static void show(const unsigned char *rgb, int w, int h, int cols, int rows, uns
 		size_t len = n - off < 4096 ? n - off : 4096;
 		int more = off + len < n;
 		if (off == 0)
-			printf("\033_Ga=T,i=%d,p=1,q=2,C=1,f=24,o=z,s=%d,v=%d,c=%d,r=%d,m=%d;", id, w, h, cols, rows, more);
+			printf("\033_Ga=T,i=%d,p=1,z=%d,q=2,C=1,f=24,o=z,s=%d,v=%d,c=%d,r=%d,m=%d;", id, frame + 1, w, h, cols, rows, more);
 		else
 			printf("\033_Gm=%d;", more);
 		fwrite(enc + off, 1, len, stdout);
 		fputs("\033\\", stdout);
 	}
-	printf("\033_Ga=d,d=I,i=%d,q=2\033\\\033[?2026l", old);
+	if (frame >= 2) printf("\033_Ga=d,d=I,i=%d,q=2\033\\", old);
+	fputs("\033[?2026l", stdout);
 	fflush(stdout);
 }
 
@@ -293,7 +295,7 @@ int main(int argc, char **argv) {
 	// The picture goes with the program: a kitty image outlives clear and
 	// Ctrl-L, so a frame left behind would cover the next commands' text.
 	// The result line takes its place.
-	printf("\033_Ga=d,d=I,i=1,q=2\033\\\033_Ga=d,d=I,i=2,q=2\033\\\r\033[J\033[?25h  \033[32m%.1f\033[0m fps · %dx%d · GL draw + readback %.1f ms a frame\n\n",
+	printf("\033_Ga=d,d=I,i=1,q=2\033\\\033_Ga=d,d=I,i=2,q=2\033\\\033_Ga=d,d=I,i=3,q=2\033\\\r\033[J\033[?25h  \033[32m%.1f\033[0m fps · %dx%d · GL draw + readback %.1f ms a frame\n\n",
 		frames / (took > 0 ? took : 1), w, h, frames ? gpu * 1000 / frames : 0);
 	return 0;
 }

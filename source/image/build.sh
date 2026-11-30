@@ -68,7 +68,7 @@ docker run --rm --platform linux/arm64 -v "$vol:/w" -v "$here/rootfs:/overlay:ro
 	# kw shims); the demo packages are all in main.
 	apk --root $r --arch aarch64 --keys-dir $r/etc/apk/keys \
 		--repositories-file $r/etc/apk/repositories --no-cache -q add $PACKAGES
-	# Our tour, banner and cat, at their installed paths, and our GL.
+	# Our tour, banner, cat and README, at their installed paths, and our GL.
 	cp -a /overlay/. $r/
 	cp -a /gl/. $r/
 	chown -R 0:0 $r/opt/moshi-gl $r/usr/local/bin/moshi-gl
@@ -76,6 +76,9 @@ docker run --rm --platform linux/arm64 -v "$vol:/w" -v "$here/rootfs:/overlay:ro
 	chmod 0644 $r/etc/profile.d/moshi-sandbox.sh $r/usr/share/moshi/*
 	chmod 0755 $r/usr/share/moshi
 	chmod 0755 $r/usr/local/bin/moshi-tour
+	# Our README replaces the unkernel one, owned by the guest user.
+	chown 1000:1000 $r/home/user/README
+	chmod 0644 $r/home/user/README
 	echo "moshi-sandbox-$(date -u +%Y%m%d)" > $r/usr/lib/kw-image
 	# Every package in the image, with its version: what the GPL source offer covers.
 	# (read from the database file, so nothing is written into the image)
