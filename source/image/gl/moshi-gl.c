@@ -37,9 +37,10 @@ static double now(void) {
 // Pacing by the terminal. Writing to the pty never waits for the screen: a
 // program can push hundreds of frames a second into the pipe while the
 // terminal shows a few of them, in bursts (on the phone it looked like 16 fps
-// with uneven pauses). So after each frame we ask for a status report (DSR,
-// ESC[5n); the terminal answers once it has taken in everything before it,
-// and the next frame waits until at most one is unanswered.
+// with uneven pauses). So, with a terminal that answers status reports (DSR,
+// ESC[5n), each frame asks for one; the answer comes once the terminal has
+// taken in everything before it, and the next frame waits until at most one
+// is unanswered.
 static struct termios saved_tio;
 static int tio_saved, replies_owed;
 
@@ -308,8 +309,32 @@ int main(int argc, char **argv) {
 	printf("\033[%dA\033[2C\033[?25l", rows);
 	fflush(stdout);
 
+	// A first frame before the clock starts: compiling the shaders on the
+	// page's WebGL takes about 2 s, and with the clock running the cube sat
+	// still for that long and then jumped.
+	{
+		float m[16];
+		mvp_at(m, 0, (float)w / h);
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+		glUniformMatrix4fv(u_mvp, 1, GL_FALSE, m);
+		glDrawArrays(GL_TRIANGLES, 0, 36);
+		glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	}
 	raw_input();
-	int paced = tio_saved;
+	// Pace by the terminal only when it answers. Moshi's Ghostty sends no
+	// replies back (the sandbox's backpressure paces it instead: the page
+	// reads the pty only while the app has room), and waiting for one there
+	// froze the cube for the 2 s timeout. So ask once, before the clock.
+	int paced = 0;
+	if (tio_saved) {
+		fputs("\033[5n", stdout);
+		fflush(stdout);
+		replies_owed = 1;
+		paced = await_replies(0, 300);
+	}
+	// MOSHI_GL_TRACE=FILE: one line a frame (time, GL ms, ms waiting for the
+	// terminal), for finding where a stall is.
+	FILE *trace = getenv("MOSHI_GL_TRACE") ? fopen(getenv("MOSHI_GL_TRACE"), "w") : NULL;
 	double start = now(), gpu = 0;
 	int frames = 0;
 	while (!stop) {
@@ -334,8 +359,10 @@ int main(int argc, char **argv) {
 			unsigned char *d = rgb + (size_t)y * w * 3;
 			for (int x = 0; x < w; x++) d[x * 3] = s[x * 4], d[x * 3 + 1] = s[x * 4 + 1], d[x * 3 + 2] = s[x * 4 + 2];
 		}
+		double g1 = now();
 		show(rgb, w, h, cols, rows, z, enc, frames);
 		frames++;
+		double w0 = now();
 		if (paced) {
 			fputs("\033[5n", stdout);
 			fflush(stdout);
@@ -343,8 +370,10 @@ int main(int argc, char **argv) {
 			// A terminal that does not answer: stop asking.
 			if (!await_replies(1, 2000) && !stop) paced = 0;
 		}
+		if (trace) fprintf(trace, "%4d %7.1f gl %6.1f show %6.1f wait %6.1f\n", frames, t * 1000, (g1 - g0) * 1000, (w0 - g1) * 1000, (now() - w0) * 1000);
 	}
 	double took = now() - start;
+	if (trace) fclose(trace);
 	// Collect the last answers so none is left for the shell to read as typing.
 	if (tio_saved) {
 		if (paced) await_replies(0, 500);
