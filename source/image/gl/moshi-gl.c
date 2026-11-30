@@ -11,13 +11,16 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
+#include <errno.h>
 #include <math.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 #include <zlib.h>
@@ -29,6 +32,42 @@ static double now(void) {
 	struct timespec ts;
 	clock_gettime(CLOCK_MONOTONIC, &ts);
 	return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
+// Pacing by the terminal. Writing to the pty never waits for the screen: a
+// program can push hundreds of frames a second into the pipe while the
+// terminal shows a few of them, in bursts (on the phone it looked like 16 fps
+// with uneven pauses). So after each frame we ask for a status report (DSR,
+// ESC[5n); the terminal answers once it has taken in everything before it,
+// and the next frame waits until at most one is unanswered.
+static struct termios saved_tio;
+static int tio_saved, replies_owed;
+
+static void raw_input(void) {
+	if (!isatty(0) || tcgetattr(0, &saved_tio)) return;
+	struct termios t = saved_tio;
+	t.c_lflag &= ~(ICANON | ECHO); // replies are not echoed; Ctrl-C still signals
+	t.c_cc[VMIN] = 0, t.c_cc[VTIME] = 0;
+	if (!tcsetattr(0, TCSANOW, &t)) tio_saved = 1;
+}
+
+// Reads replies until at most `left` are owed; 0 when none came in time.
+static int await_replies(int left, int timeout_ms) {
+	double end = now() + timeout_ms / 1000.0;
+	char buf[256];
+	while (replies_owed > left) {
+		int ms = (int)((end - now()) * 1000);
+		if (ms <= 0) return 0;
+		struct pollfd p = { .fd = 0, .events = POLLIN };
+		int r = poll(&p, 1, ms);
+		if (r < 0 && errno == EINTR && !stop) continue;
+		if (r <= 0) return 0;
+		ssize_t n = read(0, buf, sizeof buf);
+		if (n <= 0) return 0;
+		for (ssize_t i = 0; i < n; i++) // each reply, ESC[0n, ends in its only n
+			if (buf[i] == 'n' && replies_owed > 0) replies_owed--;
+	}
+	return 1;
 }
 
 static void die(const char *what) {
@@ -269,9 +308,16 @@ int main(int argc, char **argv) {
 	printf("\033[%dA\033[2C\033[?25l", rows);
 	fflush(stdout);
 
+	raw_input();
+	int paced = tio_saved;
 	double start = now(), gpu = 0;
 	int frames = 0;
 	while (!stop) {
+		// At most 120 frames a second, a ProMotion screen's rate; the terminal's
+		// answers (below) set the real pace, so this goes as fast as the
+		// terminal draws (Moshi's terminal ticks at 60 Hz today).
+		double wait = start + frames / 120.0 - now();
+		if (wait > 0) nanosleep(&(struct timespec){ 0, (long)(wait * 1e9) }, NULL);
 		double t = now() - start;
 		if (t >= secs) break;
 		double g0 = now();
@@ -290,12 +336,25 @@ int main(int argc, char **argv) {
 		}
 		show(rgb, w, h, cols, rows, z, enc, frames);
 		frames++;
+		if (paced) {
+			fputs("\033[5n", stdout);
+			fflush(stdout);
+			replies_owed++;
+			// A terminal that does not answer: stop asking.
+			if (!await_replies(1, 2000) && !stop) paced = 0;
+		}
 	}
 	double took = now() - start;
+	// Collect the last answers so none is left for the shell to read as typing.
+	if (tio_saved) {
+		if (paced) await_replies(0, 500);
+		if (replies_owed) tcflush(0, TCIFLUSH);
+		tcsetattr(0, TCSANOW, &saved_tio);
+	}
 	// The picture goes with the program: a kitty image outlives clear and
 	// Ctrl-L, so a frame left behind would cover the next commands' text.
 	// The result line takes its place.
-	printf("\033_Ga=d,d=I,i=1,q=2\033\\\033_Ga=d,d=I,i=2,q=2\033\\\033_Ga=d,d=I,i=3,q=2\033\\\r\033[J\033[?25h  \033[32m%.1f\033[0m fps · %dx%d · GL draw + readback %.1f ms a frame\n\n",
+	printf("\033_Ga=d,d=I,i=1,q=2\033\\\033_Ga=d,d=I,i=2,q=2\033\\\033_Ga=d,d=I,i=3,q=2\033\\\r\033[J\033[?25h  \033[32m%.1f\033[0m fps · %dx%d · GL %.1f ms\n\n",
 		frames / (took > 0 ? took : 1), w, h, frames ? gpu * 1000 / frames : 0);
 	return 0;
 }
