@@ -1,8 +1,8 @@
 #!/bin/sh
 # moshi-tour: a short show of this sandbox (issue #810). The cat wakes up,
 # the phone's Linux is timed at hashing, maths and disk writes, Moshi's
-# terminal draws a live plasma as fast as it can, and the Moshi icon comes in
-# as a real image. Enter moves on; Ctrl-C leaves at any point.
+# terminal draws a live plasma as fast as it can, the phone's GPU spins a cube
+# (moshi-gl), and the Moshi icon comes in as a real image. Enter moves on; Ctrl-C leaves at any point.
 share=/usr/share/moshi
 e=$(printf '\033')
 st=$(printf '\033\\')
@@ -130,9 +130,16 @@ frames=$1 took=$2 bytes=$3
 printf '%s[0J\n  %s fps · %s KB/s of color\n' "$e" \
 	"$(green "$(awk -v f="$frames" -v t="$took" 'BEGIN { printf "%.1f", f / t }')")" \
 	"$(green "$(awk -v b="$bytes" -v t="$took" 'BEGIN { printf "%.0f", b / t / 1024 }')")"
+printf '\n  %s\n' "$(dim 'Next: OpenGL on the GPU, drawn as images.')"
 next_page
 
-# ── 4. Looks ────────────────────────────────────────────────────────────────
+# ── 4. GPU: a cube drawn with OpenGL ES, each frame a terminal image ──────────
+if command -v moshi-gl >/dev/null; then
+	moshi-gl -s 5
+	next_page
+fi
+
+# ── 5. Looks ────────────────────────────────────────────────────────────────
 printf '\n'
 # The Moshi icon as a real image (kitty graphics), 12 columns wide.
 if [ -r "$share/icon.png" ]; then
@@ -161,7 +168,7 @@ printf '  %s ' "$(bold 'Links   ')"
 printf '%s]8;;https://getmoshi.app%s%s[36;4mgetmoshi.app%s[0m%s]8;;%s  %s\n' "$e" "$st" "$e" "$e" "$e" "$st" "$(dim '(tap it)')"
 next_page
 
-# ── 5. The point ────────────────────────────────────────────────────────────
+# ── 6. The point ────────────────────────────────────────────────────────────
 printf '\n  %s\n' "$(bold 'This is the sandbox.')"
 printf '  %s\n' "$(dim "$(uname -sr), Alpine $(cat /etc/alpine-release),")"
 printf '  %s\n\n' "$(dim "$(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo) MiB, all inside this app.")"

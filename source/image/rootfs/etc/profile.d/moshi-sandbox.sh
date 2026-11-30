@@ -14,6 +14,7 @@ if [ -t 1 ] && [ -z "$MOSHI_SANDBOX_BANNER" ]; then
 	printf '  \033[2mOnline, and your files stay. Try:\033[0m\n\n'
 	printf '    \033[36mhtop\033[0m           live processes (q quits)\n'
 	printf '    \033[36mtmux\033[0m           then Ctrl-b %%: split panes\n'
+	printf '    \033[36mmoshi-gl\033[0m       OpenGL on the GPU\n'
 	printf '    \033[36mapk add git\033[0m    install packages\n'
 	printf '    \033[36mmoshi-tour\033[0m     speed, colors, images\n\n'
 	unset size rows cols
