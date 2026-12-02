@@ -1,0 +1,14 @@
+#!/bin/sh
+# moshi-web: serves a small page from this Linux on its own 127.0.0.1, so
+# tapping its address opens it in Moshi's browser (the app reaches the
+# guest's loopback through the page). Your own dev servers open the same
+# way, here or in any Moshi terminal. Ctrl-C stops it.
+port=${1:-8000}
+case $port in
+	''|*[!0-9]*) echo "usage: moshi-web [port]" >&2; exit 2 ;;
+esac
+e=$(printf '\033')
+printf '\n  %s[1mServing a page from this Linux%s[0m\n\n' "$e" "$e"
+printf '  Tap  %s[36mhttp://localhost:%s%s[0m  to open it.\n\n' "$e" "$port" "$e"
+printf '  %s[2mCtrl-C stops it.%s[0m\n\n' "$e" "$e"
+exec busybox-extras httpd -f -vv -p "127.0.0.1:$port" -h /usr/share/moshi/web

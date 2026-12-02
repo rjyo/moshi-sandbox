@@ -1,0 +1,78 @@
+Welcome to Moshi's Linux sandbox
+================================
+
+A real Linux kernel, running inside Moshi
+on this phone. Nothing runs on a server:
+the kernel, the shell and every program
+are right here, drawn in Moshi's
+terminal, the same one you get when you
+connect to your own machine.
+
+You are "user" in your home folder.
+sudo needs no password ("sudo -i" gives
+a root shell).
+
+Things to try
+-------------
+
+  moshi-tour     a short show: speed,
+                 colors, images, the GPU
+  moshi-gl       a cube drawn with OpenGL
+                 on this phone's GPU
+                 (--info: the renderer)
+  moshi-web      serves a page here; tap
+                 its localhost address to
+                 open it in Moshi's browser
+  htop           live processes, q quits
+  tmux           Ctrl-b % splits a pane,
+                 Ctrl-b " the other way
+  apk add git    install from Alpine
+  vulkaninfo     Vulkan, on the GPU too
+
+Typing a missing command installs the
+package that has it, so "python3" just
+works (KW_AUTO_APK=0 turns that off).
+
+Your files
+----------
+
+What you save or install here stays on
+this phone between visits. The reset
+button at the top starts over from a
+fresh Linux, and erases all of it.
+
+Limits
+------
+
+- Programs run on an emulated CPU, so
+  heavy work is slower than on a real
+  computer.
+- It reaches out to the internet, but
+  nothing from outside can connect in.
+  Servers you start here open in Moshi
+  when you tap their localhost address
+  (IPv4 127.0.0.1 only, not ::1).
+- No strace or gdb.
+
+The real thing
+--------------
+
+This is a taste. Moshi is a terminal for
+your own computers: tap "Connect your own
+machine" to reach your Mac or Linux box
+over SSH or Mosh, keep sessions alive
+through bad networks, and follow your
+coding agents (Claude Code, Codex and
+more) from your phone.
+
+How it works
+------------
+
+The kernel is Linux compiled to
+WebAssembly by unkernel, with Alpine
+Linux on top; OpenGL reaches the GPU
+through Mesa's virgl driver.
+
+  https://getmoshi.app
+  https://github.com/rjyo/moshi-sandbox
+  https://github.com/pithings/unkernel

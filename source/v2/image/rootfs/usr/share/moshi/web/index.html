@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux on your phone</title>
+<style>
+  :root { color-scheme: dark; --green: #3ddc84; --muted: #8b949e; }
+  body { margin: 0; background: #0d1117; color: #e6edf3; font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .5rem; }
+  p { color: var(--muted); margin: 0 0 1.25rem; }
+  .dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: var(--green); margin-right: .4rem; }
+  pre { background: #161b22; border: 1px solid #30363d; border-radius: .75rem; padding: 1rem; overflow-x: auto;
+        font: 13px/1.6 ui-monospace, Menlo, monospace; color: #c9d1d9; min-height: 9.6em; }
+  .hint { font-size: .9rem; }
+  code { font: .9em ui-monospace, Menlo, monospace; color: var(--green); }
+</style>
+<main>
+  <h1>This page comes from Linux on your phone</h1>
+  <p><span class="dot"></span>Served by <code>busybox httpd</code> on the sandbox's own <code>127.0.0.1</code>, read live below.</p>
+  <pre id="info">asking the server…</pre>
+  <p class="hint">Any server you start in the sandbox opens the same way: tap its <code>localhost</code> address in the terminal. In a terminal to your own computer, Moshi opens your dev servers through SSH.</p>
+</main>
+<script>
+  const info = document.getElementById('info')
+  async function refresh() {
+    try {
+      const response = await fetch('/cgi-bin/info', { cache: 'no-store' })
+      info.textContent = await response.text()
+    } catch {
+      info.textContent = 'The server stopped. Run moshi-web again in the terminal.'
+    }
+  }
+  refresh()
+  setInterval(refresh, 2000)
+</script>
+</html>

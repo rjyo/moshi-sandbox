@@ -1,0 +1,10 @@
+#!/bin/sh
+# What the page shows live: this Linux, read when the page asks.
+printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+printf 'kernel   %s\n' "$(uname -sr)"
+printf 'machine  %s\n' "$(uname -m)"
+printf 'distro   %s\n' "$(. /etc/os-release && echo "$PRETTY_NAME")"
+printf 'uptime   %ss\n' "$(cut -d' ' -f1 /proc/uptime | cut -d. -f1)"
+printf 'memory   %s MiB\n' "$(awk '/MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)"
+printf 'procs    %s\n' "$(ls -d /proc/[0-9]* | wc -l)"
+printf 'served   %s\n' "$(date -u '+%H:%M:%S UTC')"
